@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מחולל QR לכל-זכות</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/qr-code-styling@1.6.0-rc.1/lib/qr-code-styling.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Heebo', sans-serif; }
+        
+        .collapse-content {
+            transition: all 0.3s ease-in-out;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+        .collapse-content.open {
+            max-height: 600px;
+            opacity: 1;
+            margin-top: 1rem;
+        }
+        
+        .arrow-icon { transition: transform 0.3s ease; }
+        .rotate-180 { transform: rotate(180deg); }
+
+        .dropdown-menu {
+            transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+            opacity: 0;
+            transform: translateY(-10px);
+            visibility: hidden;
+        }
+        .dropdown-menu.show {
+            opacity: 1;
+            transform: translateY(0);
+            visibility: visible;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8 flex items-center justify-center">
+
+    <div class="bg-white w-full max-w-5xl rounded-2xl shadow-xl overflow-hidden flex flex-col md:flex-row">
+        
+        <!-- Controls Section -->
+        <div class="p-8 w-full md:w-1/2 flex flex-col gap-6">
+            <div class="flex items-center gap-3 mb-2">
+                <!-- UI Icon -->
+                <img id="ui-logo" src="" class="w-10 h-10" alt="Kol Zchut Logo">
+                <h1 class="text-2xl font-bold text-slate-800">מחולל QR</h1>
+            </div>
+
+            <!-- URL Input -->
+            <div class="relative">
+                <label class="block text-sm font-semibold text-slate-600 mb-2">כתובת URL</label>
+                <input 
+                    type="url" 
+                    id="mainUrl" 
+                    placeholder="https://www.kolzchut.org.il/..." 
+                    class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition text-left ltr"
+                    oninput="handleUrlInput()"
+                >
+                <div id="url-feedback" class="text-xs text-green-600 mt-1 hidden">✓ פרמטרים זוהו והועברו למטה</div>
+            </div>
+
+            <!-- Collapsible UTM Section -->
+            <div class="border border-slate-200 rounded-xl p-4 bg-slate-50">
+                <button onclick="toggleUtm()" class="w-full flex justify-between items-center text-slate-700 font-medium hover:text-blue-600 transition">
+                    <span>פרמטרים למעקב (UTM)</span>
+                    <svg id="arrow" class="w-5 h-5 arrow-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </button>
+
+                <div id="utmSection" class="collapse-content grid grid-cols-1 gap-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Source</label>
+                            <input type="text" id="utm_source" placeholder="facebook, newsletter" class="w-full p-2 border border-slate-300 rounded text-sm focus:border-blue-500 outline-none" oninput="generate()">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Medium</label>
+                            <input type="text" id="utm_medium" placeholder="cpc, banner" class="w-full p-2 border border-slate-300 rounded text-sm focus:border-blue-500 outline-none" oninput="generate()">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Campaign</label>
+                            <input type="text" id="utm_campaign" placeholder="summer_sale" class="w-full p-2 border border-slate-300 rounded text-sm focus:border-blue-500 outline-none" oninput="generate()">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Content</label>
+                            <input type="text" id="utm_content" placeholder="link_bottom" class="w-full p-2 border border-slate-300 rounded text-sm focus:border-blue-500 outline-none" oninput="generate()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-grow"></div>
+            
+            <div class="text-sm text-slate-400 text-center">
+                הקוד מתעדכן אוטומטית בעת הקלדה
+            </div>
+        </div>
+
+        <!-- Preview Section -->
+        <div class="bg-slate-800 w-full md:w-1/2 p-8 flex flex-col items-center justify-center gap-6 relative">
+            <div class="absolute top-4 left-4 text-slate-500 text-sm">תצוגה מקדימה</div>
+            
+            <!-- QR Container -->
+            <div id="canvas-container" class="bg-white p-4 rounded-xl shadow-2xl flex items-center justify-center">
+                <!-- QR Canvas injects here -->
+            </div>
+
+            <div class="text-slate-400 text-xs font-mono break-all text-center max-w-sm px-4" id="previewUrl">
+                https://www.kolzchut.org.il/
+            </div>
+
+            <div class="flex gap-4 w-full max-w-xs mt-4">
+                
+                <!-- Split Download Button -->
+                <div class="relative flex-1 flex" id="download-group">
+                    <button onclick="downloadPNG()" class="flex-grow bg-white text-slate-800 hover:bg-slate-50 border border-slate-300 font-medium py-2 px-4 rounded-r-lg shadow-sm border-l-0 z-10 flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        הורדה (PNG)
+                    </button>
+                    <button onclick="toggleDownloadMenu(event)" class="bg-white text-slate-800 hover:bg-slate-50 border border-slate-300 font-medium py-2 px-2 rounded-l-lg shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    
+                    <!-- Dropdown -->
+                    <div id="download-menu" class="dropdown-menu absolute top-full left-0 mt-1 w-full bg-white border border-slate-200 shadow-lg rounded-lg z-20 overflow-hidden">
+                        <button onclick="downloadSVG()" class="block w-full text-right px-4 py-3 hover:bg-slate-50 text-sm text-slate-700">
+                             הורד כ-SVG
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="copyQR()" class="bg-slate-700 text-white hover:bg-slate-600 font-medium py-2 px-4 rounded-lg shadow transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    העתקה
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-full shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none z-50">
+        הועתק ללוח!
+    </div>
+
+    <script>
+        let qrCode;
+        
+        // Green Logo SVG
+        const KZ_LOGO_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M29.057 30.692 L26.541 32.453 L19.497 23.019 L15.094 30.44 L9.56 6.918 L30.314 19.371 L22.013 21.258 L29.057 30.692 Z M20 0 C8.954 0 0 8.954 0 20 C0 31.046 8.954 40 20 40 C31.046 40 40 31.046 40 20 C40 8.954 31.046 0 20 0 Z" fill="rgb(145,197,86)"/></svg>')}`;
+
+        window.addEventListener('load', () => {
+            document.getElementById('ui-logo').src = KZ_LOGO_DATA_URI;
+
+            // Initialize QR with Centered Logo
+            qrCode = new QRCodeStyling({
+                width: 300,
+                height: 300,
+                type: "canvas", 
+                data: "https://www.kolzchut.org.il/",
+                image: KZ_LOGO_DATA_URI, // Logo in center
+                margin: 5,
+                dotsOptions: { 
+                    color: "#000000", 
+                    type: "rounded" 
+                },
+                backgroundOptions: { 
+                    color: "#ffffff" 
+                },
+                imageOptions: {
+                    crossOrigin: "anonymous",
+                    margin: 5,
+                    imageSize: 0.45
+                },
+                cornersSquareOptions: { 
+                    type: "extra-rounded", 
+                    color: "#000000" 
+                },
+                cornersDotOptions: { 
+                    type: "dot", 
+                    color: "#000000" 
+                }
+            });
+            
+            qrCode.append(document.getElementById("canvas-container"));
+            
+            // Click outside to close dropdown
+            document.addEventListener('click', function(event) {
+                const group = document.getElementById('download-group');
+                const menu = document.getElementById('download-menu');
+                if (!group.contains(event.target)) {
+                    menu.classList.remove('show');
+                }
+            });
+        });
+
+        function toggleDownloadMenu(event) {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById('download-menu');
+            menu.classList.toggle('show');
+        }
+
+        function toggleUtm(forceOpen = null) {
+            const section = document.getElementById('utmSection');
+            const arrow = document.getElementById('arrow');
+            const isOpen = section.classList.contains('open');
+            const shouldOpen = forceOpen !== null ? forceOpen : !isOpen;
+
+            if (shouldOpen) {
+                section.classList.add('open');
+                arrow.classList.add('rotate-180');
+            } else {
+                section.classList.remove('open');
+                arrow.classList.remove('rotate-180');
+            }
+        }
+
+        function ensureProtocol(url) {
+            if (!url) return "";
+            if (!/^https?:\/\//i.test(url)) return 'https://' + url;
+            return url;
+        }
+
+        let debounceTimer;
+        function handleUrlInput() {
+            clearTimeout(debounceTimer);
+            
+            const input = document.getElementById('mainUrl');
+            const feedback = document.getElementById('url-feedback');
+            let urlStr = input.value.trim();
+            
+            if (!urlStr) {
+                generate();
+                return;
+            }
+
+            // URL Parsing Logic
+            let tempUrl = ensureProtocol(urlStr);
+            try {
+                const urlObj = new URL(tempUrl);
+                const params = new URLSearchParams(urlObj.search);
+                let foundUtm = false;
+
+                ['source', 'medium', 'campaign', 'content'].forEach(key => {
+                    const val = params.get(`utm_${key}`);
+                    if (val) {
+                        document.getElementById(`utm_${key}`).value = val;
+                        params.delete(`utm_${key}`);
+                        foundUtm = true;
+                    }
+                });
+
+                if (foundUtm) {
+                    urlObj.search = params.toString();
+                    input.value = urlObj.toString();
+                    toggleUtm(true);
+                    feedback.classList.remove('hidden');
+                    setTimeout(() => feedback.classList.add('hidden'), 3000);
+                }
+            } catch(e) {}
+
+            debounceTimer = setTimeout(generate, 300);
+        }
+
+        function generate() {
+            const inputVal = document.getElementById('mainUrl').value.trim();
+            const baseUrl = ensureProtocol(inputVal) || "https://www.kolzchut.org.il/";
+            
+            try {
+                const urlObj = new URL(baseUrl);
+                const params = new URLSearchParams(urlObj.search);
+                
+                ['source', 'medium', 'campaign', 'content'].forEach(key => {
+                    const val = document.getElementById(`utm_${key}`).value.trim();
+                    if(val) params.set(`utm_${key}`, val);
+                });
+
+                urlObj.search = params.toString();
+                const finalUrl = urlObj.toString();
+
+                document.getElementById('previewUrl').innerText = finalUrl;
+                
+                qrCode.update({ data: finalUrl });
+            } catch (e) {
+                console.log("Invalid URL", e);
+            }
+        }
+
+        async function downloadPNG() {
+            // Update to 1024x1024 for high quality download
+            qrCode.update({ width: 1024, height: 1024 });
+            
+            // Wait for update/render then download
+            try {
+                await qrCode.download({ name: "kolzchut-qr", extension: "png" });
+            } finally {
+                // Revert to preview size
+                qrCode.update({ width: 300, height: 300 });
+            }
+        }
+
+        function downloadSVG() {
+             qrCode.download({ name: "kolzchut-qr", extension: "svg" });
+             document.getElementById('download-menu').classList.remove('show');
+        }
+
+        async function copyQR() {
+            const canvas = document.querySelector('#canvas-container canvas');
+            if(canvas) {
+                try {
+                    canvas.toBlob(async (blob) => {
+                        const item = new ClipboardItem({ 'image/png': blob });
+                        await navigator.clipboard.write([item]); 
+                        showToast("הקוד הועתק בהצלחה!");
+                    });
+                } catch (err) {
+                    console.error(err);
+                    showToast("שגיאה בהעתקה");
+                }
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.opacity = '1';
+            setTimeout(() => {
+                toast.style.opacity = '0';
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
